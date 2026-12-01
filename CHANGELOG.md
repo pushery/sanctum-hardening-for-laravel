@@ -4,6 +4,19 @@ All notable changes to `pushery/sanctum-hardening-for-laravel` are documented he
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.12.0] - 2026-12-01
+
+### 🔧 Changed
+
+- **A switch set to a spelling that says neither on nor off stops the boot.** This holds for `SANCTUM_HARDENING_ENABLED` and `SANCTUM_HARDENING_ALLOW_NO_EXPIRY`. A value such as `ture` kept the value the package ships, so a typo in `SANCTUM_HARDENING_ALLOW_NO_EXPIRY` left mints without an expiry refused without a word. The boot and `config:cache` now stop with an `InvalidArgumentException` that names the variable, the value as written and every spelling for on and off. A missing or empty line and `empty`, `(empty)`, `null` and `(null)` keep the shipped value, as before.
+
+  **Upgrade:** a host whose `.env` gives one of these variables another spelling corrects it, or deletes the line to keep the default.
+
+### 🐛 Fixed
+
+- **A second install under another table prefix in the same PostgreSQL schema builds its own index on the revocations.** The index on the holder of a revoked token had a name of its own, and PostgreSQL allows an index name once per schema, so the migration of the second install failed at `relation already exists`. On PostgreSQL and SQLite the name now carries the table prefix where the connection sets `prefix_indexes`, as a name Laravel derives does. An install that already ran the migration keeps its index as it is.
+- **The token list puts each ability of a token on a line of its own.** It joined the labels with a comma, and since each label is the sentence of its checkbox, two abilities read as one sentence that went on in capitals. This holds for the plain view and the WireKit view.
+
 ## [0.11.0] - 2026-11-25
 
 ### 🔧 Changed
@@ -262,7 +275,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The prefixes of deleted tokens are pruned.** `sanctum-hardening:prune-prefixes` forgets the prefix of every token that no longer exists, the ones a query deleted included, as `sanctum:prune-expired` deletes them. Schedule it beside Sanctum's prune.
 - **The last use of a token written once a minute.** Sanctum's write of `last_used_at` on every request goes through once every `last_used_at.every` seconds.
 
-[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.8.0...v0.9.0

@@ -121,7 +121,11 @@
                                          the cell's own item keeps the width of its unbroken word, and a key wider than the card ran out of it. --}}
                                     <x-wirekit::table.td><div><x-wirekit::code>{{ $prefixes[$token->getKey()] ?? '' }}</x-wirekit::code></div></x-wirekit::table.td>
                                     <x-wirekit::table.td>
-                                        {{ implode(', ', array_map(static fn (mixed $ability): string => is_string($ability) ? ($grantable[$ability] ?? $ability) : '', (array) $token->getAttribute('abilities'))) }}
+                                        {{-- One ability to a line: each label is the sentence of its checkbox above, and two sentences joined by a
+                                             comma read as one that goes on in capitals. --}}
+                                        @foreach ((array) $token->getAttribute('abilities') as $ability)
+                                            <div>{{ is_string($ability) ? ($grantable[$ability] ?? $ability) : '' }}</div>
+                                        @endforeach
                                         @if (($limits[(string) $token->getKey()] ?? []) !== [])
                                             <x-wirekit::text size="sm" intent="muted" leading="tight" break="anywhere">{{ $lang->get('sanctum-hardening::messages.screen.only_from', ['networks' => implode(', ', $limits[(string) $token->getKey()])]) }}</x-wirekit::text>
                                         @endif
