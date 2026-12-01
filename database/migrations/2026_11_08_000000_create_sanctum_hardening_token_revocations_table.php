@@ -30,9 +30,26 @@ return new class extends Migration
 
             // Named, because the name Laravel derives runs to 69 characters: MySQL refuses an identifier
             // over 64, and PostgreSQL cuts one over 63 without an error.
-            $table->index(['tokenable_type', 'tokenable_id'], 'sanctum_hardening_revocations_tokenable_index');
+            $table->index(['tokenable_type', 'tokenable_id'], $this->indexName('sanctum_hardening_revocations_tokenable_index'));
             $table->index('revoked_at');
         });
+    }
+
+    /**
+     * The name an index of this table goes by on the connection the migration runs on.
+     *
+     * PostgreSQL and SQLite allow an index name once per schema, so there the name carries the table
+     * prefix where the connection prefixes its indexes, as a name Laravel derives does: a second install
+     * under another prefix in the same schema builds its own index. MySQL and MariaDB allow an index name
+     * once per table, and the name stays as it is.
+     */
+    private function indexName(string $name): string
+    {
+        $connection = Schema::getConnection();
+
+        return in_array($connection->getDriverName(), ['pgsql', 'sqlite'], true) && (bool) $connection->getConfig('prefix_indexes')
+            ? $connection->getTablePrefix().$name
+            : $name;
     }
 
     public function down(): void

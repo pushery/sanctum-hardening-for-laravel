@@ -20,11 +20,13 @@ return [
     /*
     | The switch for the API. Off, SanctumHardening::routes() registers nothing, so the routes
     | of the API do not exist at all: no 403 and no 404 from a route that refuses, no route. A
-    | switch is read typed, never cast: env() turns only `true`, `false`, `(true)`, `(false)`,
-    | `empty` and `null` into values, and a cast to bool makes `no`, `off` and ` false` true.
-    | So the spellings that switch it off are named, trimmed and in any case, and anything
-    | else keeps the value shipped here. An empty line, as copying a template of a .env
-    | leaves one, keeps it too, as a missing line does.
+    | switch is read typed, never cast: env() turns `true`, `false`, `(true)`, `(false)`,
+    | `empty`, `(empty)`, `null` and `(null)` into values, in any case, and a cast to bool
+    | makes `no`, `off` and ` false` true. So the spellings that switch it off and on are
+    | named, trimmed and in any case. A missing line keeps the value shipped here, and so do
+    | an empty one, as copying a template of a .env leaves it, and the four spellings env()
+    | turns into an empty string or null. Any other spelling stops the boot with an error
+    | that names the variable.
     |
     | Each route of SanctumHardening::routes() reads the switch on every request as well, so a
     | route that `php artisan route:cache` cached while the API was on answers 404 once it is
@@ -32,7 +34,7 @@ return [
     | the configuration is cached again, and `php artisan optimize` caches the configuration
     | first and the routes after it.
     */
-    'enabled' => EnvSwitch::read(env('SANCTUM_HARDENING_ENABLED'), true),
+    'enabled' => EnvSwitch::read(env('SANCTUM_HARDENING_ENABLED'), true, 'SANCTUM_HARDENING_ENABLED'),
 
     /*
     |--------------------------------------------------------------------------
@@ -108,8 +110,8 @@ return [
         'max_lifetime' => is_numeric($maxLifetime = env('SANCTUM_HARDENING_MAX_LIFETIME')) && (int) $maxLifetime >= 1
             ? (int) $maxLifetime
             : 365,
-        // Loosens a mint, so only an explicit yes turns it on, and a typo keeps it off.
-        'allow_no_expiry' => EnvSwitch::read(env('SANCTUM_HARDENING_ALLOW_NO_EXPIRY'), false),
+        // Loosens a mint, so only an explicit yes turns it on, and a typo stops the boot instead of passing for one.
+        'allow_no_expiry' => EnvSwitch::read(env('SANCTUM_HARDENING_ALLOW_NO_EXPIRY'), false, 'SANCTUM_HARDENING_ALLOW_NO_EXPIRY'),
         // Zero asks for the password before every mint: a confirmation covers the one mint made
         // within five minutes of it, and that mint spends it.
         'password_timeout' => is_numeric($passwordTimeout = env('SANCTUM_HARDENING_PASSWORD_TIMEOUT')) && (int) $passwordTimeout >= 0

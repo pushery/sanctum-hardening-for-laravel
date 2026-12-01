@@ -118,7 +118,11 @@
                         <td>{{ $token->getAttribute('name') }}</td>
                         <td><code>{{ $prefixes[$token->getKey()] ?? '' }}</code></td>
                         <td>
-                            {{ implode(', ', array_map(static fn (mixed $ability): string => is_string($ability) ? ($grantable[$ability] ?? $ability) : '', (array) $token->getAttribute('abilities'))) }}
+                            {{-- One ability to a line: each label is the sentence of its checkbox above, and two sentences joined by a
+                                 comma read as one that goes on in capitals. --}}
+                            @foreach ((array) $token->getAttribute('abilities') as $ability)
+                                <div>{{ is_string($ability) ? ($grantable[$ability] ?? $ability) : '' }}</div>
+                            @endforeach
                             @if (($limits[(string) $token->getKey()] ?? []) !== [])
                                 <div><small>{{ $lang->get('sanctum-hardening::messages.screen.only_from', ['networks' => implode(', ', $limits[(string) $token->getKey()])]) }}</small></div>
                             @endif
