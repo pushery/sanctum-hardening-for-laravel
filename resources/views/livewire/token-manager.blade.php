@@ -144,6 +144,16 @@
                                     @endforeach
                                 </ul>
                             @endif
+                            @isset ($refusals[(string) $token->getKey()])
+                                {{-- A request a gateway refused never reached the application, so the refusals stand apart from the
+                                     latest requests, under the line that names the period the application counted. --}}
+                                <div><small id="{{ $domId('refusals-'.$token->getKey()) }}">{{ $refusals[(string) $token->getKey()]['heading'] }}</small></div>
+                                <ul aria-labelledby="{{ $domId('refusals-'.$token->getKey()) }}">
+                                    @foreach ($refusals[(string) $token->getKey()]['lines'] as $line)
+                                        <li>{{ $line }}</li>
+                                    @endforeach
+                                </ul>
+                            @endisset
                         </td>
                         <td>
                             @if (in_array((string) $token->getKey(), $rotatable, true))

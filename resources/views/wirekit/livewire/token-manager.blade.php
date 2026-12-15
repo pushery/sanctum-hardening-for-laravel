@@ -144,6 +144,12 @@
                                         @if (($uses[(string) $token->getKey()] ?? []) !== [])
                                             <x-wirekit::list type="none" :items="$uses[(string) $token->getKey()]" :aria-label="$lang->get('sanctum-hardening::messages.screen.recent')" />
                                         @endif
+                                        @isset ($refusals[(string) $token->getKey()])
+                                            {{-- A request a gateway refused never reached the application, so the refusals stand apart from
+                                                 the latest requests, under the line that names the period the application counted. --}}
+                                            <x-wirekit::text size="sm" intent="muted" leading="tight" id="{{ $domId('refusals-'.$token->getKey()) }}">{{ $refusals[(string) $token->getKey()]['heading'] }}</x-wirekit::text>
+                                            <x-wirekit::list type="none" :items="$refusals[(string) $token->getKey()]['lines']" aria-labelledby="{{ $domId('refusals-'.$token->getKey()) }}" />
+                                        @endisset
                                     </x-wirekit::table.td>
                                     <x-wirekit::table.td actions>
                                         {{-- A row that wraps: in a narrow last column the two buttons go onto two lines and keep the

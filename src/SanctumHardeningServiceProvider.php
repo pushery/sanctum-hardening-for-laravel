@@ -6,6 +6,7 @@ namespace Pushery\SanctumHardening;
 
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,7 @@ use Pushery\SanctumHardening\Console\SendAlertsCommand;
 use Pushery\SanctumHardening\Http\EnsureApiIsEnabled;
 use Pushery\SanctumHardening\Livewire\TokenManager;
 use Pushery\SanctumHardening\Support\LanguageFallbackLoader;
+use Pushery\SanctumHardening\Support\PruneExpiredCacheKeys;
 use Pushery\SanctumHardening\Throttling\NoThrottleTier;
 use Pushery\SanctumHardening\Throttling\ResolvesQuickstartLimits;
 use Pushery\SanctumHardening\Throttling\ResolvesThrottleTier;
@@ -34,7 +36,9 @@ use Pushery\SanctumHardening\Throttling\TokenThrottle;
 use Pushery\SanctumHardening\Tokens\AlertsToTheHolder;
 use Pushery\SanctumHardening\Tokens\KeyIds;
 use Pushery\SanctumHardening\Tokens\LastUsedThrottle;
+use Pushery\SanctumHardening\Tokens\NoGatewayRefusals;
 use Pushery\SanctumHardening\Tokens\NoTokenLimit;
+use Pushery\SanctumHardening\Tokens\ResolvesGatewayRefusals;
 use Pushery\SanctumHardening\Tokens\ResolvesTokenAlerts;
 use Pushery\SanctumHardening\Tokens\ResolvesTokenLimit;
 use Pushery\SanctumHardening\Tokens\SanctumHardeningPersonalAccessToken;
@@ -83,10 +87,21 @@ final class SanctumHardeningServiceProvider extends ServiceProvider
         $this->app->bindIf(ResolvesTokenAlerts::class, AlertsToTheHolder::class);
         $this->app->bindIf(ResolvesQuickstartLimits::class, ThrottleQuickstartLimits::class);
         $this->app->bindIf(ResolvesThrottleTier::class, NoThrottleTier::class);
+        $this->app->bindIf(ResolvesGatewayRefusals::class, NoGatewayRefusals::class);
     }
 
     public function boot(): void
     {
+        // The mark of a spent confirmation lives on the store `sanctum-hardening.cache.state_store`
+        // names, or on the default store while it names none, and the pruner reaches that store too.
+        $this->app->when(PruneExpiredCacheKeys::class)
+            ->needs('$also')
+            ->give(static function (Application $app): array {
+                $store = $app->make(Repository::class)->get('sanctum-hardening.cache.state_store');
+
+                return [['store' => is_string($store) && $store !== '' ? $store : null, 'keys' => ['sanctum-hardening:']]];
+            });
+
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'sanctum-hardening');
         $this->loadRoutesFrom(__DIR__.'/../routes/sanctum-hardening.php');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'sanctum-hardening');
@@ -172,7 +187,7 @@ final class SanctumHardeningServiceProvider extends ServiceProvider
      * index: a host narrowing a shipped `['web', 'api']` to `['admin']` gets back
      * `['web', 'api', 'admin']` from the first and `['admin', 'api']` from the second. Both hand
      * back an entry the host removed, which on an allowlist is a security regression. Here the
-     * published list stands as written.
+     * published list replaces the shipped one whole.
      *
      * `array_is_list([])` is true, which is the behavior wanted here: an empty array is a host
      * saying "none", and descending into it could only re-introduce what it emptied.

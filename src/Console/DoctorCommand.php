@@ -273,23 +273,52 @@ final class DoctorCommand extends Command
     }
 
     /**
-     * Report that nothing in the scheduler prunes the package's expired cache keys while the default store
-     * or the store of the rate limiter is a database or a file store, which keeps an expired key until it
-     * is read again; whether they are pruned. An entry counts that calls PruneExpiredCacheKeys by its
-     * class, as `Schedule::call(PruneExpiredCacheKeys::class)` does. A server that prunes outside the
-     * scheduler, or schedules the call under a name of its own, names prune-cache-keys with
-     * `--scheduled-elsewhere`.
+     * Report that nothing in the scheduler prunes the package's expired cache keys while the default store,
+     * the store of the rate limiter or the store in `sanctum-hardening.cache.state_store` keeps an expired
+     * key until it is read again; whether they are pruned. A database, a file and a storage store keep it,
+     * and a failover store keeps what the stores it names keep, read the way PruneExpiredCacheKeys reads
+     * them, each store once. An entry counts that calls PruneExpiredCacheKeys by its class, as
+     * `Schedule::call(PruneExpiredCacheKeys::class)` does. A server that prunes outside the scheduler, or
+     * schedules the call under a name of its own, names prune-cache-keys with `--scheduled-elsewhere`.
      */
     private function expiredCacheKeysArePruned(Schedule $schedule, Repository $config): bool
     {
-        $drivers = [];
+        $names = [];
 
-        foreach (['cache.default', 'cache.limiter'] as $key) {
+        foreach (['cache.default', 'cache.limiter', 'sanctum-hardening.cache.state_store'] as $key) {
             $store = $config->get($key);
-            $drivers[] = is_string($store) && $store !== '' ? $config->get('cache.stores.'.$store.'.driver') : null;
+
+            if (is_string($store) && $store !== '') {
+                $names[] = $store;
+            }
         }
 
-        $keeps = in_array('database', $drivers, true) || in_array('file', $drivers, true);
+        $keeps = false;
+        $read = [];
+
+        while (($name = array_shift($names)) !== null) {
+            if (in_array($name, $read, true)) {
+                continue;
+            }
+
+            $read[] = $name;
+            $driver = $config->get('cache.stores.'.$name.'.driver');
+
+            if ($driver !== 'failover') {
+                $keeps = $keeps || in_array($driver, ['database', 'file', 'storage'], true);
+
+                continue;
+            }
+
+            $listed = $config->get('cache.stores.'.$name.'.stores');
+
+            foreach (is_array($listed) ? $listed : [] as $member) {
+                if (is_string($member) && $member !== '') {
+                    $names[] = $member;
+                }
+            }
+        }
+
         $pruning = array_any(
             $schedule->events(),
             static fn (Event $event): bool => $event instanceof CallbackEvent && $event->getSummaryForDisplay() === PruneExpiredCacheKeys::class,
@@ -299,7 +328,7 @@ final class DoctorCommand extends Command
             return true;
         }
 
-        $this->components->error('Nothing in the scheduler prunes the expired cache keys of the package, and the default store or the store of the rate limiter keeps them in a database or a file store until they are read again. Schedule Schedule::call(PruneExpiredCacheKeys::class)->daily(), or name prune-cache-keys with --scheduled-elsewhere where your server prunes outside the scheduler.');
+        $this->components->error('Nothing in the scheduler prunes the expired cache keys of the package, and the default store, the store of the rate limiter or the store in sanctum-hardening.cache.state_store keeps them in a database, a file or a storage store, directly or behind a failover store, until they are read again. Schedule Schedule::call(PruneExpiredCacheKeys::class)->daily(), or name prune-cache-keys with --scheduled-elsewhere where your server prunes outside the scheduler.');
 
         return false;
     }

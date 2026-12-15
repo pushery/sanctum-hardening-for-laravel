@@ -8,6 +8,9 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\Store;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use InvalidArgumentException;
 use Laravel\Sanctum\NewAccessToken;
 use Pushery\SanctumHardening\Abilities\AbilityCatalog;
 use Pushery\SanctumHardening\Abilities\AbilityRefused;
@@ -219,7 +223,7 @@ final readonly class PersonalTokens
 
         // Counting and then creating is read-then-act: without the lock, a burst of requests at once
         // could all find room under the limit before any of them writes a row.
-        $lock = Cache::lock($holder.':lock', 10);
+        $lock = $this->lockStore()->lock($holder.':lock', 10);
 
         if ($lock->get() !== true) {
             throw MintRefused::tooFast(10);
@@ -237,9 +241,9 @@ final readonly class PersonalTokens
             }
 
             // Where each mint asks for the password, this one spends the confirmation it was let through on. The mark
-            // is kept in the cache rather than the session: another request of the session, sent at the same moment,
-            // carries a copy of the session read before this one wrote anything.
-            if ($this->confirmsEachMint() && ! Cache::add($this->spent($request, $this->confirmedAt($request) ?? 0), true, self::ONE_MINT_WINDOW)) {
+            // is kept in the state store rather than the session: another request of the session, sent at the same
+            // moment, carries a copy of the session read before this one wrote anything.
+            if ($this->confirmsEachMint() && ! $this->stateStore()->add($this->spent($request, $this->confirmedAt($request) ?? 0), true, self::ONE_MINT_WINDOW)) {
                 throw MintRefused::passwordNotConfirmed();
             }
 
@@ -249,7 +253,7 @@ final readonly class PersonalTokens
                 // A mint that Keys refuses, the tokenable's own refusal among them, writes nothing, so it
                 // leaves the confirmation for the next mint, as every refusal before it does.
                 if ($this->confirmsEachMint()) {
-                    Cache::forget($this->spent($request, $this->confirmedAt($request) ?? 0));
+                    $this->stateStore()->forget($this->spent($request, $this->confirmedAt($request) ?? 0));
                 }
 
                 throw $refusal;
@@ -402,7 +406,7 @@ final readonly class PersonalTokens
         $confirmedAt = $this->confirmedAt($request);
 
         if ($confirmedAt !== null && $this->confirmsEachMint()) {
-            return Date::now()->getTimestamp() - $confirmedAt <= self::ONE_MINT_WINDOW && ! Cache::has($this->spent($request, $confirmedAt));
+            return Date::now()->getTimestamp() - $confirmedAt <= self::ONE_MINT_WINDOW && ! $this->stateStore()->has($this->spent($request, $confirmedAt));
         }
 
         $timeout = $this->config->get('sanctum-hardening.minting.password_timeout') ?? ($this->config->get('auth.password_timeout') ?: 10_800);
@@ -436,6 +440,34 @@ final readonly class PersonalTokens
         $holder = $user instanceof Model ? $user->getMorphClass().':'.Tokens::key($user->getKey()) : '';
 
         return 'sanctum-hardening:confirmation-spent:'.$holder.':'.$confirmedAt;
+    }
+
+    /**
+     * The cache store that holds the lock of a mint and the mark of a spent confirmation: the store
+     * `sanctum-hardening.cache.state_store` names, or the default store where it names none. A store of
+     * its own keeps both through a `cache:clear` or `optimize:clear` of the default store.
+     */
+    private function stateStore(): CacheRepository
+    {
+        $store = $this->config->get('sanctum-hardening.cache.state_store');
+
+        return Cache::store(is_string($store) && $store !== '' ? $store : null);
+    }
+
+    /**
+     * The state store as the provider of the lock that runs one mint at a time for a holder.
+     *
+     * @throws InvalidArgumentException where the driver of the state store takes no locks
+     */
+    private function lockStore(): Store&LockProvider
+    {
+        $store = $this->stateStore()->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new InvalidArgumentException('The cache store that sanctum-hardening.cache.state_store names, or the default store where it names none, takes no locks, so it cannot run one mint at a time. Name a store that takes them, such as a database or a Redis store.');
+        }
+
+        return $store;
     }
 
     /**

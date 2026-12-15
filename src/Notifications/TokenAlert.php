@@ -14,13 +14,13 @@ use Illuminate\Support\HtmlString;
 use Pushery\SanctumHardening\Support\MarkdownText;
 
 /**
- * A mail to the holder of a token about one occasion: the token's name, the start of its secret where
- * the package minted it, the day the occasion falls on, and the way to the page where the token is
- * revoked. The day is written in the language the mail is sent in.
+ * A mail to the holder of a token about one occasion: the token's name, the start of its key up to the
+ * identifier where the package minted it, the day the occasion falls on, and the way to the page where
+ * the token is revoked. The day is written in the language the mail is sent in.
  *
- * The lines of a mail are Markdown, and the name is what somebody typed, the start of the secret what
- * the application's `sanctum.token_prefix` begins it with: both go into a line as text, so a name in the
- * form of a link or an image arrives as those characters (Support\MarkdownText). The subject is a
+ * The lines of a mail are Markdown, and the name is what somebody typed: the name and the start of the
+ * key go into a line as text, so a name in the form of a link or an image arrives as those characters
+ * (Support\MarkdownText). The subject is a
  * header, not Markdown, and names the token as it was typed.
  */
 abstract class TokenAlert extends Notification

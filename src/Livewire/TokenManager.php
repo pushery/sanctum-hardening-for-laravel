@@ -21,9 +21,11 @@ use Pushery\SanctumHardening\Abilities\AbilityRefused;
 use Pushery\SanctumHardening\Throttling\QuickstartLimits;
 use Pushery\SanctumHardening\Throttling\ResolvesQuickstartLimits;
 use Pushery\SanctumHardening\Throttling\ThrottleQuickstartLimits;
+use Pushery\SanctumHardening\Tokens\GatewayRefusal;
 use Pushery\SanctumHardening\Tokens\KeyIds;
 use Pushery\SanctumHardening\Tokens\MintRefused;
 use Pushery\SanctumHardening\Tokens\PersonalTokens;
+use Pushery\SanctumHardening\Tokens\ResolvesGatewayRefusals;
 use Pushery\SanctumHardening\Tokens\TokenNetworks;
 use Pushery\SanctumHardening\Tokens\Tokens;
 use Pushery\SanctumHardening\Tokens\TokenUse;
@@ -32,7 +34,8 @@ use Pushery\SanctumHardening\Tokens\TokenUses;
 /**
  * The self-service screen of a user's personal access tokens: mint one with the abilities of the
  * catalog, a lifetime from the list and, where it should be, the networks it may be used from, see
- * each with its prefix, abilities, networks, expiry, last use and latest requests, and revoke it.
+ * each with its prefix, abilities, networks, expiry, last use and latest requests, and the requests a
+ * gateway refused where the application counts them, and revoke it.
  *
  * Every rule is the one PersonalTokens applies, so the screen offers nothing a mint would refuse: no
  * reserved ability, no lifetime off the list. The plain text of a token exists once, on the answer to
@@ -231,6 +234,7 @@ final class TokenManager extends Component
         $catalog = $container->make(AbilityCatalog::class);
         $config = $container->make(Repository::class);
         $owned = $this->tokens->listFor($this->request, $this->tokenable);
+        $keyIds = $container->make(KeyIds::class);
         $replacedUntil = $this->tokens->replacedUntil($owned);
         $defaultOverlap = $this->tokens->defaultOverlap();
         $holder = $this->tokenable ?? $this->request->user();
@@ -254,7 +258,7 @@ final class TokenManager extends Component
             'holder' => $this->holdsAnother(),
             'asksForPassword' => ! $this->tokens->passwordConfirmed($this->request),
             'tokens' => $owned,
-            'prefixes' => $container->make(KeyIds::class)->of($owned),
+            'prefixes' => $keyIds->of($owned),
             'replacedUntil' => $replacedUntil,
             'rotatable' => $owned->reject(static fn (Model $token): bool => Tokens::expired($token) || isset($replacedUntil[Tokens::key($token->getKey())]))
                 ->map(static fn (Model $token): string => Tokens::key($token->getKey()))->values()->all(),
@@ -266,6 +270,9 @@ final class TokenManager extends Component
             'duration' => $this->duration(...),
             'limits' => $container->make(TokenNetworks::class)->ofEach($owned),
             'uses' => $this->latestUses($container->make(TokenUses::class)->latestOf($owned)),
+            // What a gateway refused never reached Laravel: the application gives the counts, and without a binding
+            // there are none.
+            'refusals' => $this->refusals($container->make(ResolvesGatewayRefusals::class), $keyIds->idsOf($owned)),
             // Where Sanctum writes no last use, `last_used_at` says nothing about a token, so the views say so.
             'lastUseRecorded' => Tokens::lastUseIsRecorded(),
             'grantable' => array_combine($grantable, array_map($catalog->label(...), $grantable)),
@@ -335,6 +342,46 @@ final class TokenManager extends Component
                 'text' => "{$use->method} {$use->route} · {$use->status}",
                 'meta' => $this->momentOf($use, $format),
             ], $list);
+        }
+
+        return $shown;
+    }
+
+    /**
+     * What the views list under each token for the requests a gateway refused: the line that heads the list, with the
+     * period the application counted, in days where it is whole days and in hours otherwise, and a line for each reason
+     * with a count, in the order GatewayRefusal names them. A token whose key had no refusal is left out, and so is every
+     * token where the application binds no resolver.
+     *
+     * @param  array<array-key, string>  $ids  the identifier inside each token's key, by token key
+     * @return array<array-key, array{heading: string, lines: list<string>}>
+     */
+    private function refusals(ResolvesGatewayRefusals $resolver, array $ids): array
+    {
+        $counted = $ids === [] ? [] : $resolver->refusalsOf(array_values(array_unique($ids)));
+        $shown = [];
+
+        foreach ($ids as $token => $id) {
+            $refusals = $counted[$id] ?? null;
+
+            if ($refusals === null || ! $refusals->any()) {
+                continue;
+            }
+
+            $lines = [];
+
+            foreach (GatewayRefusal::cases() as $refusal) {
+                if ($refusals->of($refusal) > 0) {
+                    $lines[] = $this->line('refusals.'.$refusal->value, ['count' => (string) $refusals->of($refusal)]);
+                }
+            }
+
+            $shown[$token] = [
+                'heading' => $refusals->hours % 24 === 0
+                    ? $this->translator->choice('sanctum-hardening::messages.screen.refusals.heading_days', intdiv($refusals->hours, 24))
+                    : $this->translator->choice('sanctum-hardening::messages.screen.refusals.heading_hours', $refusals->hours),
+                'lines' => $lines,
+            ];
         }
 
         return $shown;

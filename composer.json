@@ -14,7 +14,8 @@
   "license": "MIT",
   "authors": [
     {
-      "name": "Pushery"
+      "name": "PUSHERY",
+      "homepage": "https://www.pushery.com"
     }
   ],
   "type": "library",
@@ -63,12 +64,12 @@
     "pestphp/pest-plugin-evals": "^5.1",
     "pestphp/pest-plugin-laravel": "^5.0",
     "pestphp/pest-plugin-phpstan": "^5.0",
-    "pestphp/pest-plugin-type-coverage": "^5.1.1",
+    "pestphp/pest-plugin-type-coverage": "^5.1.2",
     "phpstan/phpstan": "^2.3.5",
     "phpstan/phpstan-deprecation-rules": "^2.0.5",
-    "pushery/http-api-for-laravel": "^0.6.0",
-    "pushery/sqlens-for-laravel": "^0.38.0",
-    "pushery/wirekit": "^2.74.1",
+    "pushery/http-api-for-laravel": "^0.8.1",
+    "pushery/sqlens-for-laravel": "^0.40.0",
+    "pushery/wirekit": "^2.75.1",
     "rector/rector": "^2.7.0",
     "spaze/phpstan-disallowed-calls": "^4.12",
     "symfony/yaml": "^7.4.17 || ^8.1.5"
@@ -76,6 +77,7 @@
   "suggest": {
     "livewire/livewire": "Required for the optional self-service screen of personal access tokens, the Livewire component sanctum-hardening.tokens.",
     "pushery/http-api-for-laravel": "Answers a request over a limit of the throttle with its JSON:API error rate_limited, from 0.4.0 on, where it answers the errors of the request. Without it, the throttle answers with a problem document.",
+    "pushery/sqlens-for-laravel": "Reads the #[SqlensAllowDestructive] attribute of the migration that drops sanctum_hardening_token_prefixes, which says why the drop is safe, when it checks the migrations before a deploy. Without it the attribute is never read.",
     "pushery/wirekit": "Renders the self-service screen with WireKit components, from WireKit 2.67.0 on. Without it, with an older WireKit, or with sanctum-hardening.ui.variant set to plain, the screen renders its plain Blade view, which a host on another UI kit publishes and restyles."
   },
   "autoload": {
@@ -88,6 +90,18 @@
     "process-timeout": 0,
     "allow-plugins": {
       "pestphp/pest-plugin": true
+    },
+    "policy": {
+      "cooldown": {
+        "period": "7 days",
+        "ignore": {
+          "pushery/*": "Packages of this vendor are taken on the day they are released.",
+          "laravel/mcp": "The Laravel AI stack is followed release by release.",
+          "laravel/ai": "The Laravel AI stack is followed release by release.",
+          "laravel/boost": "The Laravel AI stack is followed release by release.",
+          "laravel/roster": "laravel/boost requires releases of it that are younger than the cooldown."
+        }
+      }
     }
   },
   "extra": {

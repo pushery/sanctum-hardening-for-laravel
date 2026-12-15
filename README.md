@@ -42,8 +42,9 @@ Tested on PostgreSQL 18.7 and MySQL 8.4.13, the databases Laravel Cloud runs (se
 and MySQL 8.4 LTS). The fast suite runs on SQLite.
 
 Tested on the floor of the declared PHP range, because a `>=` promise is only proven
-by running on the boundary, and on the minor version above it, so the range above the
-floor is exercised here rather than first by a consumer.
+by running on the boundary, and on the minor versions above it, so the range above the
+floor is exercised here rather than first by a consumer. The patch named for the floor is
+the one the tests run on, and a newer patch of that minor is covered by the same promise.
 
 ## Installation
 
@@ -56,13 +57,12 @@ composer require pushery/sanctum-hardening-for-laravel
 php artisan migrate
 ```
 
-The service provider is registered automatically through package discovery. The migrations create
-seven tables of the package's own, and every row in them belongs to one token:
+The service provider is registered automatically through package discovery. After the migrations,
+the package has six tables of its own, and every row in them belongs to one token:
 
 | Table | Holds | Deleted by |
 |---|---|---|
 | `sanctum_hardening_key_ids` | the identifier inside each token's key and the characters the key starts with, so a key finds its token and a person can tell their tokens apart | deleting the token through its model, `sanctum-hardening:prune-prefixes` once a query deleted the token, and `sanctum-hardening:prune-revocations` with a revoked token, whose identifier stays as long as the record of its revocation |
-| `sanctum_hardening_token_prefixes` | nothing any more: it held the first characters of each secret of a token in Sanctum's own format, which no longer authenticates | an application that wants the table gone, with a migration of its own: `sanctum-hardening:prune-prefixes` no longer touches it |
 | `sanctum_hardening_token_networks` | the addresses and networks a token is limited to | deleting the token through its model, `sanctum-hardening:prune-prefixes` once a query deleted the token, `sanctum-hardening:prune-revocations` with a revoked token, and `restrict()` of `TokenNetworks` with an empty list |
 | `sanctum_hardening_token_alerts` | the alerts mailed for a token, by kind and occasion, so none is mailed twice | deleting the token through its model, `sanctum-hardening:prune-prefixes` once a query deleted the token, and `sanctum-hardening:prune-revocations` with a revoked token |
 | `sanctum_hardening_token_rotations` | which token replaced which, who rotated it, and until when the replaced one works | deleting the token through its model, `sanctum-hardening:prune-prefixes` once a query deleted the token, and `sanctum-hardening:prune-revocations` with a revoked token |
@@ -186,8 +186,8 @@ carried, and `sanctum-hardening:prune-uses` deletes the records after `usage.kee
 ```
 
 With Livewire installed, a page behind `auth` embeds the self-service screen: a person mints a token
-with the abilities of the catalog, sees its plain text once, and revokes their tokens, or those of a
-workspace the Gate lets them manage (`:tokenable="$workspace"`). Where the password was not confirmed
+with the abilities of the catalog, sees its plain text once, and rotates or revokes their tokens, or
+those of a workspace the Gate lets them manage (`:tokenable="$workspace"`). Where the password was not confirmed
 a moment ago, the screen asks for it itself. On a page with a header of its own, `:heading="false"`
 leaves out the screen's heading and the sentence under it. See
 [The screen](https://docs.pushery.com/sanctum-hardening-for-laravel/screen).

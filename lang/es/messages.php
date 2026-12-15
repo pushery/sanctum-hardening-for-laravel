@@ -39,6 +39,20 @@ return [
         'expires' => 'Caduca',
         'last_used' => 'Último uso',
         'recent' => 'Solicitudes recientes',
+        // The requests a gateway in front of the API refused for a token, listed under its latest requests where the
+        // application counts them: the line that heads them, with the period counted, and one line for each reason.
+        'refusals' => [
+            'heading_hours' => '{1} Solicitudes rechazadas por la pasarela en la última hora|[2,*] Solicitudes rechazadas por la pasarela en las últimas :count horas',
+            'heading_days' => '{1} Solicitudes rechazadas por la pasarela en las últimas 24 horas|[2,*] Solicitudes rechazadas por la pasarela en los últimos :count días',
+            'unauthenticated' => 'Sin una clave válida: :count',
+            'forbidden' => 'No permitidas para esta clave: :count',
+            'rate_limited' => 'Por encima de un límite: :count',
+            'overloaded' => 'Servidor sobrecargado: :count',
+            'unavailable' => 'Servicio no disponible: :count',
+            'blocked' => 'Ruta bloqueada: :count',
+            'unknown_route' => 'Ruta desconocida: :count',
+            'malformed' => 'Solicitud mal formada: :count',
+        ],
         'never' => 'Nunca',
         'not_recorded' => 'Sin registrar',
         'networks' => 'Redes',
