@@ -4,6 +4,40 @@ All notable changes to `pushery/sanctum-hardening-for-laravel` are documented he
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.13.0] - 2026-12-15
+
+### ✨ Added
+
+- **The screen of tokens lists the requests a gateway in front of the API refused for each token.** An application that counts them binds a `ResolvesGatewayRefusals`, which gives a `GatewayRefusals` for each key identifier, with the hours counted and the count of each reason `GatewayRefusal` names, and both views list them under the token's latest requests. Without a binding the screen shows nothing new, and a view published before shows none of them until it carries the block of the package's view.
+- **The lock of a mint and the mark of a spent confirmation can live on a store of their own.** `sanctum-hardening.cache.state_store`, read from `SANCTUM_HARDENING_STATE_STORE`, names the cache store for both. A `cache:clear` or `optimize:clear` of the default store leaves that store alone, so a deploy that clears the cache no longer frees the lock of a running mint, and no longer lets a confirmation cover a second mint where `minting.password_timeout` is `0`. `PruneExpiredCacheKeys` prunes that store as well, and `sanctum-hardening:doctor` names it where it is a database or a file store that nothing prunes. Without the setting, both stay in the default store as before.
+
+### 🔧 Changed
+
+- **`Support\MigrationLocks` is public API again.** The migration that drops `sanctum_hardening_token_prefixes` calls it, and an application that publishes the migrations of the package runs that call in its own namespace, where its analysis reads a call into a class the package marks internal as an error. An application may call it from a migration of its own as well.
+
+### 🐛 Fixed
+
+- **After a migration of the package fails on MySQL or MariaDB, the session gets its own lock wait back.** The three seconds a migration bounds it to went back only when a migration ended, and now they go back as well when the next migration starts or the command ends.
+- **The pruner of expired keys deletes only the files a file cache store wrote, finds them under a path that holds `[`, `*` or `?`, and no longer stops when another process deleted a file at the same moment.** A file that stays and cannot be read or deleted stops the prune with an error that names the file.
+- **`TableLookup::qualified()` counts a table as `exists()` does.** A view, a sequence or an index under the name of a table no longer gets that table's schema in front: its name comes back unchanged, as for a table no query finds, so a schema lookup or an `ALTER` meant for the table never reaches another relation.
+- **`sanctum-hardening:doctor` names a storage store, and a failover store over a database, a file or a storage store, that nothing in the scheduler prunes.** `PruneExpiredCacheKeys` prunes both since the template of 26.11.21.1, and either keeps an expired key until it is read again, yet the doctor asked for the pruner only where one of its three stores was a database or a file store.
+
+### 🗑️ Removed
+
+- **A migration drops `sanctum_hardening_token_prefixes`, with its rows.** No code of the package has read or written the table since 0.8.0, which gave each key an identifier of its own in `sanctum_hardening_key_ids`, and its rows hold the first characters of the secrets of tokens in Sanctum's own format, which no longer authenticate. `php artisan migrate` drops the table, and a rollback creates it again, empty. An application that keeps the migrations in its own `database/migrations` copies `2026_12_11_000000_drop_sanctum_hardening_token_prefixes_table.php` from `vendor/pushery/sanctum-hardening-for-laravel/database/migrations`, renamed to start with the day it copies it. One that dropped the table with a migration of its own finds nothing left to drop.
+
+### 📚 Documentation
+
+- **The start page says what a switch does with a value it does not know.** It said that `SANCTUM_HARDENING_ENABLED` stays on and `SANCTUM_HARDENING_ALLOW_NO_EXPIRY` stays off for any value outside their lists. Both switches are off for `false`, `0`, `no` and `off` and on for `true`, `1`, `yes` and `on`, a missing or an empty line keeps the default, and any other value stops the boot with an error that names the variable, so a typo cannot loosen a mint.
+- **The pruning paragraph names the counts the pruner leaves behind.** The throttle middleware keeps the counts of the limiter in `throttle.limiter` under an MD5 of the limiter's name and its key, outside the `sanctum-hardening:` prefix, so a database store keeps them after they expire. The start page says so and shows a scheduled query that deletes the expired rows of the cache table, or the store the limiter can move to instead.
+- **The throttling page shows how the tiers of the Frontline package reach the limiter.** An application that keeps its tiers in `Pushery\FrontlineApi\Contracts\TierSource` binds `ResolvesThrottleTier` to an adapter of its own, so the gateway and the limiter count with the same numbers. The section says which counter of a tier becomes which, that a counter's `concurrency` stays the gateway's to limit, and why the routes behind the gateway take the Frontline package's own limiter, `throttle:frontline`, while `SanctumHardening::routes()` serves the routes no gateway stands before.
+- **The pruning section and the Boost skill name every store the daily pruner reaches.** `PruneExpiredCacheKeys` deletes the expired files of a storage store as it does those of a file store, and in place of a failover store it prunes the stores behind it. The section named only the database and the file store, and the skill only the database store.
+- **The alerts page says what a mail names of a token: the start of its key up to the identifier**, where the package minted the token, which gives away nothing of the secret. The page said it named the first characters of the secret.
+- **The start page lists `SANCTUM_HARDENING_KEY_PRODUCT` and `SANCTUM_HARDENING_KEY_ENVIRONMENT`** in its table of environment variables, with their defaults.
+- **The minting page gives the arguments of `rotate()` their places**: the workspace is the third and the hours of the overlap the fourth, where the page said the fourth and the fifth. It also names what `KeyFormat::parse()` returns, the reasons of `KeyFormat::refusal()`, and `KeyFormat::issue()` with the tenant a key can carry.
+- **The abilities page names every argument of `define()` and each `reason` of `AbilityRefused`**, `reserved` and `malformed` included.
+- **The Boost skill covers the rotation of a token and abilities for one kind of holder**, with `rotate()`, `replacedUntil()`, `rotation.overlap_hours` and `rotation.overlaps`, and names `listFor()`, `revoke()`, `lifetimes()` and `defaultLifetime()` for a screen of the application's own. The README, the start page and the screen page say that a person rotates tokens on the screen, and the description of its picture names the Rotate button.
+
 ## [0.12.0] - 2026-12-01
 
 ### 🔧 Changed
@@ -275,7 +309,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The prefixes of deleted tokens are pruned.** `sanctum-hardening:prune-prefixes` forgets the prefix of every token that no longer exists, the ones a query deleted included, as `sanctum:prune-expired` deletes them. Schedule it beside Sanctum's prune.
 - **The last use of a token written once a minute.** Sanctum's write of `last_used_at` on every request goes through once every `last_used_at.every` seconds.
 
-[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.9.0...v0.10.0

@@ -5,7 +5,7 @@ description: >
   application.
 license: MIT
 metadata:
-  author: pushery
+  author: "PUSHERY"
 ---
 
 # Sanctum Hardening for Laravel
@@ -91,8 +91,8 @@ Publish them only after that call, through this tag or through the `sanctum-hard
 publishes the migrations with every other group. Without the call, the name `vendor:publish` gave
 a copy decides what `migrate` does with it. A copy named with the current date runs beside the
 package's own file and fails on a table that already exists. A copy that kept the package's file
-name is the same migration as that file, and `migrate` runs it once. The migrations create
-`sanctum_hardening_key_ids`, `sanctum_hardening_token_prefixes`, `sanctum_hardening_token_revocations`,
+name is the same migration as that file, and `migrate` runs it once. After the migrations, the
+package has the tables `sanctum_hardening_key_ids`, `sanctum_hardening_token_revocations`,
 `sanctum_hardening_token_networks`, `sanctum_hardening_token_uses`,
 `sanctum_hardening_token_alerts` and `sanctum_hardening_token_rotations`.
 
@@ -106,19 +106,26 @@ created. Where the migrations have already run from the package, copy the files 
 names instead of publishing them, so the `migrations` table recognizes them as run.
 
 Name every ability in `sanctum-hardening.abilities`, each with its label, and the abilities only
-the application's own code mints in `sanctum-hardening.reserved`.
+the application's own code mints in `sanctum-hardening.reserved`. An ability that means something
+for one kind of holder alone names its holders, by morph class or class name, as in
+`'links:write' => ['label' => 'Write links', 'holders' => [App\Models\Workspace::class]]`: the
+screen of another holder does not offer it, and `mint()` and `mintFor()` refuse it with an
+`AbilityRefused` whose `reason` is `holder`. Abilities defined in code go through
+`define($ability, $label, $reserved, $holders)` of `AbilityCatalog` in a service provider's `boot()`.
 
 The limits of a mint and the count of wrong passwords on the screen are kept in cache stores. Name a
 store of its own in `cache.limiter` that keeps its keys: a database store with a table of its own,
 the DynamoDB store, or a Redis connection and database no other store uses, with
-`maxmemory-policy noeviction` and `appendonly yes`. Run the default store, which holds the lock of a
-mint and the mark of a spent confirmation, on a store that keeps its keys as well. A store that
-evicts, restarts without persistence or is flushed by `cache:clear` or `optimize:clear` lets a
+`maxmemory-policy noeviction` and `appendonly yes`. Name a store like it, or the same one, in
+`sanctum-hardening.cache.state_store` (`SANCTUM_HARDENING_STATE_STORE`) for the lock of a mint and
+the mark of a spent confirmation; its driver has to take locks. Where that setting names no store,
+both stay in the default store, so run that one on a store that keeps its keys as well. A store
+that evicts, restarts without persistence or is flushed by `cache:clear` or `optimize:clear` lets a
 holder mint more, try more passwords and spend one confirmation twice. A Redis under `noeviction`
 that has filled up refuses every write instead.
 
-On a database store, schedule the pruning of the package's expired keys once a day, or the rows of
-past keys stay for good:
+On a database, file or storage store, or a failover store in front of one, schedule the pruning of
+the package's expired keys once a day, or the entries of past keys stay for good:
 
 ```php
 use Illuminate\Support\Facades\Schedule;
@@ -144,11 +151,28 @@ that gives a `ThrottleTier` of `ThrottleCounter`s (`perMinute`, `perSecond`, `wr
 refuses every write, and `burst`) or null, and a holder without one counts against `throttle.per_token`
 and `throttle.per_user`.
 
+Rotate a key that programs use through `rotate($request, $tokenId)` of `PersonalTokens`: the
+successor gets the old token's name, abilities, networks and lifetime, its plain text is shown once
+like a new token's, and the old token keeps working for up to `sanctum-hardening.rotation.overlap_hours`
+hours more (`SANCTUM_HARDENING_ROTATION_OVERLAP_HOURS`, 24). A rotation asks for the confirmed
+password and keeps the pace of `minting.per_minute`, and `minting.max_tokens_per_user` does not
+refuse it. The third argument names a workspace and the fourth the hours of this one overlap;
+`null` comes back for a token that is not in the list, has expired or was replaced already. The
+screen rotates with the default overlap unless `rotation.overlaps` lists more to choose from,
+`[1, 24, 168]` for instance, and `replacedUntil($tokens)` gives, by token key, when each replaced
+token stops working. A screen of the application's own lists the tokens through
+`listFor($request)` and revokes one through `revoke($request, $tokenId)`, both with a workspace as
+their last argument, and offers the lifetimes of `lifetimes()` with `defaultLifetime()` chosen.
+
 An application with Livewire embeds the self-service screen, `<livewire:sanctum-hardening.tokens />`, on a
 page behind `auth` and `password.confirm`. On a page with a header of its own, pass `:heading="false"`, which
 leaves out the screen's own heading and the sentence under it. Where the API runs behind a limiter of the
 application's own, bind a `ResolvesQuickstartLimits` that gives that limiter's limits for the screen's holder, so
-the quickstart of the screen names them; a null leaves its part of the sentence out.
+the quickstart of the screen names them; a null leaves its part of the sentence out. Where a gateway in front of
+the API counts the requests it refused, the one of `pushery/frontline-api-for-laravel` for instance, bind a
+`ResolvesGatewayRefusals` whose `refusalsOf()` gives a `GatewayRefusals` for each key identifier it is asked
+about, with the hours counted and the counts by outcome. The screen lists them under the token's latest requests,
+and without a binding it shows none.
 
 Run `php artisan sanctum-hardening:doctor` after installing: it names the tokens that already carry
 the wildcard or an ability the catalog does not know, each daily command of the package that nothing
@@ -226,7 +250,8 @@ use Pushery\SanctumHardening\SanctumHardening;
 - Setting `keys.environment` to tell the keys of a test space from real ones: it names the
   environment of every key of the application. Implement `NamesItsKeyEnvironment` on the model,
   whose `keyEnvironment()` every way to a token asks.
-- Keeping `cache.limiter` or the default store on a store that loses keys before their time: a Redis
-  whose `maxmemory-policy` is anything but `noeviction` or that runs without `appendonly yes`, or
-  Memcached. A lost count gives a holder a fresh minute of mints and of wrong passwords, and a lost
-  mark lets one confirmation cover two mints.
+- Keeping `cache.limiter`, `sanctum-hardening.cache.state_store` or the default store on a store
+  that loses keys before their time: a Redis whose `maxmemory-policy` is anything but `noeviction`
+  or that runs without `appendonly yes`, or Memcached. A lost count gives a holder a fresh minute of
+  mints and of wrong passwords, a lost lock lets two mints run at once, and a lost mark lets one
+  confirmation cover two mints.

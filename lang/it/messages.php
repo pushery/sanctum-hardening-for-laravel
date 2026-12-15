@@ -39,6 +39,20 @@ return [
         'expires' => 'Scade',
         'last_used' => 'Ultimo uso',
         'recent' => 'Richieste recenti',
+        // The requests a gateway in front of the API refused for a token, listed under its latest requests where the
+        // application counts them: the line that heads them, with the period counted, and one line for each reason.
+        'refusals' => [
+            'heading_hours' => '{1} Richieste rifiutate dal gateway nell’ultima ora|[2,*] Richieste rifiutate dal gateway nelle ultime :count ore',
+            'heading_days' => '{1} Richieste rifiutate dal gateway nelle ultime 24 ore|[2,*] Richieste rifiutate dal gateway negli ultimi :count giorni',
+            'unauthenticated' => 'Senza una chiave valida: :count',
+            'forbidden' => 'Non consentite per questa chiave: :count',
+            'rate_limited' => 'Oltre un limite: :count',
+            'overloaded' => 'Server sovraccarico: :count',
+            'unavailable' => 'Servizio non disponibile: :count',
+            'blocked' => 'Percorso bloccato: :count',
+            'unknown_route' => 'Percorso sconosciuto: :count',
+            'malformed' => 'Richiesta non valida: :count',
+        ],
         'never' => 'Mai',
         'not_recorded' => 'Non registrato',
         'networks' => 'Reti',

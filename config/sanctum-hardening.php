@@ -124,6 +124,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Cache
+    |--------------------------------------------------------------------------
+    | `state_store` names the cache store that holds the lock of a mint and the mark of the
+    | confirmation a mint spent where `minting.password_timeout` is 0. Null or an empty name
+    | keeps both in the default store, which `cache:clear` and `optimize:clear` flush, and a
+    | confirmation given less than five minutes before such a flush covers one more mint.
+    | Name a store that keeps its keys, with a table, a Redis database or a directory no
+    | other store uses, since a flush empties whatever a store shares.
+    */
+    'cache' => [
+        'state_store' => env('SANCTUM_HARDENING_STATE_STORE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Tokens of another tokenable
     |--------------------------------------------------------------------------
     | A token can belong to another model than the signed-in user, a workspace for instance.

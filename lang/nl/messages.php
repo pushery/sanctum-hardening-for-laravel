@@ -39,6 +39,20 @@ return [
         'expires' => 'Verloopt',
         'last_used' => 'Laatst gebruikt',
         'recent' => 'Recente verzoeken',
+        // The requests a gateway in front of the API refused for a token, listed under its latest requests where the
+        // application counts them: the line that heads them, with the period counted, and one line for each reason.
+        'refusals' => [
+            'heading_hours' => '{1} Door de gateway geweigerd in het afgelopen uur|[2,*] Door de gateway geweigerd in de afgelopen :count uur',
+            'heading_days' => '{1} Door de gateway geweigerd in de afgelopen 24 uur|[2,*] Door de gateway geweigerd in de afgelopen :count dagen',
+            'unauthenticated' => 'Geen geldige sleutel: :count',
+            'forbidden' => 'Niet toegestaan voor deze sleutel: :count',
+            'rate_limited' => 'Boven een limiet: :count',
+            'overloaded' => 'Server overbelast: :count',
+            'unavailable' => 'Dienst niet beschikbaar: :count',
+            'blocked' => 'Route geblokkeerd: :count',
+            'unknown_route' => 'Onbekende route: :count',
+            'malformed' => 'Ongeldig verzoek: :count',
+        ],
         'never' => 'Nooit',
         'not_recorded' => 'Niet bijgehouden',
         'networks' => 'Netwerken',
