@@ -73,37 +73,22 @@ The other publish tags:
 |---|---|
 | `sanctum-hardening-views` | the views, to override them in the application |
 | `sanctum-hardening-lang` | the translations, to override them in the application |
-| `sanctum-hardening-migrations` | the migrations, in the steps below |
-| `sanctum-hardening` | every group at once, the migrations included |
+| `sanctum-hardening` | every group at once |
 
-The migrations run from the package with `php artisan migrate`, and the package keeps
-registering them after they are published. To keep them in the application instead, call
-`\Pushery\SanctumHardening\SanctumHardeningServiceProvider::ignoreMigrations()` in the `register`
-method of one of the application's service providers before the application's first
-`php artisan migrate`, then publish and run them:
+The migrations run from the package with `php artisan migrate`, and no tag publishes them. After
+the migrations, the package has the tables `sanctum_hardening_key_ids`,
+`sanctum_hardening_token_revocations`, `sanctum_hardening_token_networks`,
+`sanctum_hardening_token_uses`, `sanctum_hardening_token_alerts` and
+`sanctum_hardening_token_rotations`. To keep the tables in the application's own migrations
+instead, call `\Pushery\SanctumHardening\SanctumHardeningServiceProvider::ignoreMigrations()` in
+the `register` method of one of the application's service providers, and copy the files from
+`vendor/pushery/sanctum-hardening-for-laravel/database/migrations` into `database/migrations`
+under their own names. Where the migrations have already run from the package, the `migrations`
+table recognizes the copies as run.
 
-```bash
-php artisan vendor:publish --tag="sanctum-hardening-migrations"
-php artisan migrate
-```
-
-Publish them only after that call, through this tag or through the `sanctum-hardening` tag, which
-publishes the migrations with every other group. Without the call, the name `vendor:publish` gave
-a copy decides what `migrate` does with it. A copy named with the current date runs beside the
-package's own file and fails on a table that already exists. A copy that kept the package's file
-name is the same migration as that file, and `migrate` runs it once. After the migrations, the
-package has the tables `sanctum_hardening_key_ids`, `sanctum_hardening_token_revocations`,
-`sanctum_hardening_token_networks`, `sanctum_hardening_token_uses`,
-`sanctum_hardening_token_alerts` and `sanctum_hardening_token_rotations`.
-
-Publish the migrations once. For a migration a later release adds, which its release notes name,
-copy that one file from `vendor/pushery/sanctum-hardening-for-laravel/database/migrations` into
-`database/migrations` under a name like the copies already there: renamed to start with the
-current date where they carry the date they were published on, under its own name where they
-kept theirs. Then run `php artisan migrate`. Publishing the tag again writes a second copy of each
-migration it names with the current date, and `migrate` fails on the tables the first copies
-created. Where the migrations have already run from the package, copy the files under their own
-names instead of publishing them, so the `migrations` table recognizes them as run.
+For a migration a later release adds, which its release notes name, copy that one file the same
+way, then run `php artisan migrate`. An application whose copies carry the date of an earlier
+publish copies it renamed to start with today's date, so that it runs after them.
 
 Name every ability in `sanctum-hardening.abilities`, each with its label, and the abilities only
 the application's own code mints in `sanctum-hardening.reserved`. An ability that means something
