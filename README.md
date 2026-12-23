@@ -83,28 +83,23 @@ php artisan vendor:publish --tag=sanctum-hardening-config
 
 This writes `config/sanctum-hardening.php`, where every option is documented inline.
 
-`php artisan migrate` runs the package's migrations from the package as they are. To keep them in
-your application instead, decide before your first `php artisan migrate`: call
+`php artisan migrate` runs the package's migrations from the package as they are, and the
+migrations of a later release with the next `php artisan migrate`. No publish tag copies them.
+
+To keep the tables in migrations of your own instead, call
 `\Pushery\SanctumHardening\SanctumHardeningServiceProvider::ignoreMigrations()` in the `register` method of your
-`AppServiceProvider` first, then publish and run them:
+`AppServiceProvider`, and copy the files from
+`vendor/pushery/sanctum-hardening-for-laravel/database/migrations` into `database/migrations`
+under their own names. Where `php artisan migrate` has already run the migrations from the
+package, as the installation above does, the `migrations` table knows them by those names, so
+`migrate` leaves the copies alone. The release notes name each migration a later release adds:
+copy that file the same way, then run `php artisan migrate`. An application that published the
+migrations with the tag of an earlier release keeps those copies, which carry the date of that
+publish, and copies a later migration renamed to start with today's date, so that it runs after
+them.
 
-```bash
-php artisan vendor:publish --tag=sanctum-hardening-migrations
-php artisan migrate
-```
-
-Without that call both copies stay registered, and with Laravel's default configuration the
-published one runs under a new name and fails on a table that already exists. The same goes
-for `--tag=sanctum-hardening`, which publishes every resource at once, the migrations included.
-
-Publish the migrations once. The release notes name each migration a later release adds: copy
-that file from `vendor/pushery/sanctum-hardening-for-laravel/database/migrations` into
-`database/migrations`, renamed to start with today's date so it runs after the copies you have,
-then run `php artisan migrate`. Publishing the tag again writes every migration a second time
-under a new date, and `migrate` runs each copy as a new migration over the tables the original
-created. If `php artisan migrate` has already run them from the package, as the installation
-above does, copy the files from that directory under their own names instead of publishing
-them: the `migrations` table knows them by those names, so `migrate` leaves them alone.
+`php artisan vendor:publish --tag=sanctum-hardening` publishes the configuration, the views and
+the translations in one command.
 
 ## Usage
 

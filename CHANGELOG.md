@@ -4,6 +4,14 @@ All notable changes to `pushery/sanctum-hardening-for-laravel` are documented he
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.14.0] - 2026-12-23
+
+### ⚠️ Breaking
+
+- **The migrations run from the package, and no tag publishes them.** The tag `sanctum-hardening-migrations` is gone, and the umbrella tag `sanctum-hardening` publishes the configuration, the views and the translations. `php artisan vendor:publish --tag=sanctum-hardening-migrations` reports that there is nothing to publish and writes no file. An application that runs the migrations from the package notices nothing. One that keeps the tables in migrations of its own calls `SanctumHardeningServiceProvider::ignoreMigrations()` as before and copies the files from `vendor/pushery/sanctum-hardening-for-laravel/database/migrations` under their own names, as the README describes.
+
+  **Upgrade:** an application that published the migrations with the tag keeps its copies. It copies each migration a later release adds from `vendor/pushery/sanctum-hardening-for-laravel/database/migrations` into `database/migrations`, renamed to start with the current date so that it runs after the copies it has, and runs `php artisan migrate`. A deploy script that publishes the tag can drop the call.
+
 ## [0.13.0] - 2026-12-15
 
 ### ✨ Added
@@ -309,7 +317,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The prefixes of deleted tokens are pruned.** `sanctum-hardening:prune-prefixes` forgets the prefix of every token that no longer exists, the ones a query deleted included, as `sanctum:prune-expired` deletes them. Schedule it beside Sanctum's prune.
 - **The last use of a token written once a minute.** Sanctum's write of `last_used_at` on every request goes through once every `last_used_at.every` seconds.
 
-[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.10.0...v0.11.0
