@@ -4,6 +4,18 @@ All notable changes to `pushery/sanctum-hardening-for-laravel` are documented he
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.14.1] - 2026-12-24
+
+### 🐛 Fixed
+
+- **The name of a token in an alert keeps a mail address in the letters of any script as it was typed.** Where a name held an address such as `ada@exámple.com`, its dot became a look-alike character in the mail. The package breaks a web address in a name so that no mail program links it, and it took only an address in ASCII for a mail address.
+
+### 🔒 Security
+
+- **The name of a token opens no web page from an alert, also where it holds an `@`.** The mails about a token that expires soon, or that nobody uses any more, set its name as text and break a web address in it, so that no mail program links it. That holds now for an address with an `@` behind `www.`, `http:`, `https:` or `ftp:` as well, and for one with characters in it that a browser or a mail program leaves out, such as a soft hyphen or a blank.
+
+  **Upgrade:** nothing to do. The colon behind a typed `http`, `https` or `ftp` is a look-alike now as well, so a test that compares a line of these mails expects it where the name of a token holds a web address.
+
 ## [0.14.0] - 2026-12-23
 
 ### ⚠️ Breaking
@@ -317,7 +329,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The prefixes of deleted tokens are pruned.** `sanctum-hardening:prune-prefixes` forgets the prefix of every token that no longer exists, the ones a query deleted included, as `sanctum:prune-expired` deletes them. Schedule it beside Sanctum's prune.
 - **The last use of a token written once a minute.** Sanctum's write of `last_used_at` on every request goes through once every `last_used_at.every` seconds.
 
-[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.11.0...v0.12.0
