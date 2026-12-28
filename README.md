@@ -184,7 +184,9 @@ With Livewire installed, a page behind `auth` embeds the self-service screen: a 
 with the abilities of the catalog, sees its plain text once, and rotates or revokes their tokens, or
 those of a workspace the Gate lets them manage (`:tokenable="$workspace"`). Where the password was not confirmed
 a moment ago, the screen asks for it itself. On a page with a header of its own, `:heading="false"`
-leaves out the screen's heading and the sentence under it. See
+leaves out the screen's heading and the sentence under it. Livewire 4.4.13 or newer is recommended, as since that
+version Livewire reads a nested name in a request from public properties alone and calls no method of a model on the
+way. See
 [The screen](https://docs.pushery.com/sanctum-hardening-for-laravel/screen).
 
 ### Alerts

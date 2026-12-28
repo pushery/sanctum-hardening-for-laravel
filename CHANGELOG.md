@@ -4,6 +4,14 @@ All notable changes to `pushery/sanctum-hardening-for-laravel` are documented he
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.14.2] - 2026-12-28
+
+### 🔒 Security
+
+- **The token screen keeps the model of its holder out of reach of a request, whichever Livewire version the application runs.** The component carries the class and the key of a holder from one request to the next, both locked, and reads the model anew on each. `<livewire:sanctum-hardening.tokens :tokenable="$workspace" />` and the views an application published stay as they are. Livewire 4.4.13 or newer is recommended.
+
+  **Upgrade:** nothing to change in the code, but a page that shows the screen of a `tokenable` and is open during the update answers its next action with an error until it is reloaded once, while the screen of the signed-in user carries on. Where several servers answer the same page, update them together: one still on an earlier version takes such a page for the screen of the signed-in user. In a test an application wrote for the screen, `->get('tokenable')` and `->assertSet('tokenable', …)` read `null` now, and `->instance()->tokenable` throws; `holderType` and `holderKey` name the holder.
+
 ## [0.14.1] - 2026-12-24
 
 ### 🐛 Fixed
@@ -329,7 +337,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The prefixes of deleted tokens are pruned.** `sanctum-hardening:prune-prefixes` forgets the prefix of every token that no longer exists, the ones a query deleted included, as `sanctum:prune-expired` deletes them. Schedule it beside Sanctum's prune.
 - **The last use of a token written once a minute.** Sanctum's write of `last_used_at` on every request goes through once every `last_used_at.every` seconds.
 
-[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/pushery/sanctum-hardening-for-laravel/compare/v0.12.0...v0.13.0
