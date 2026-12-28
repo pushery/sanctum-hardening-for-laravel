@@ -10,6 +10,7 @@ use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\View as ViewFactory;
@@ -30,6 +31,8 @@ use Pushery\SanctumHardening\Tokens\TokenNetworks;
 use Pushery\SanctumHardening\Tokens\Tokens;
 use Pushery\SanctumHardening\Tokens\TokenUse;
 use Pushery\SanctumHardening\Tokens\TokenUses;
+use Stringable;
+use UnexpectedValueException;
 
 /**
  * The self-service screen of a user's personal access tokens: mint one with the abilities of the
@@ -53,11 +56,17 @@ use Pushery\SanctumHardening\Tokens\TokenUses;
 final class TokenManager extends Component
 {
     /**
-     * The holder whose tokens the screen manages: null for the signed-in user. Locked, so no request
-     * points the screen at another holder; PersonalTokens asks the Gate about it on every action as well.
+     * The class of the holder whose tokens the screen manages, as its morph alias where the application maps one:
+     * null for the signed-in user. With the key beside it, it is all of the holder that the snapshot carries from one
+     * request to the next. Locked, so no request points the screen at another holder; PersonalTokens asks the Gate
+     * about it on every action as well.
      */
     #[Locked]
-    public ?Model $tokenable = null;
+    public ?string $holderType = null;
+
+    /** The key of that holder: null for the signed-in user, and for a holder that is not stored. Locked like its class. */
+    #[Locked]
+    public int|string|null $holderKey = null;
 
     /**
      * Whether the screen shows its heading and the sentence under it. A page that heads the screen itself, with a page
@@ -99,6 +108,13 @@ final class TokenManager extends Component
      */
     protected ?string $plainTextToken = null;
 
+    /**
+     * The holder whose tokens the screen manages: null for the signed-in user. Protected, so that the model is no part
+     * of what a request can read or write on the component: the snapshot carries its class and its key alone, and
+     * hydrate() reads it anew from them.
+     */
+    protected ?Model $tokenable = null;
+
     // Set in boot() on every request, so nothing of them is serialized into the component's snapshot.
     protected PersonalTokens $tokens;
 
@@ -111,6 +127,47 @@ final class TokenManager extends Component
         $this->tokens = $tokens;
         $this->translator = $translator;
         $this->request = $request;
+    }
+
+    /** Take the holder the page passed, and note its class and its key for the requests that follow. */
+    public function mount(?Model $tokenable = null): void
+    {
+        if (! $tokenable instanceof Model) {
+            return;
+        }
+
+        $key = $tokenable->exists ? $tokenable->getQueueableId() : null;
+
+        $this->tokenable = $tokenable;
+        $this->holderType = (string) Relation::getMorphAlias($tokenable::class);
+        $this->holderKey = is_int($key) ? $key : (is_string($key) || $key instanceof Stringable ? (string) $key : null);
+    }
+
+    /**
+     * Read the holder anew on every request after the first, from the write connection. A holder that is gone by then
+     * fails the request, and one that was never stored comes back as an empty model of its class.
+     */
+    public function hydrate(): void
+    {
+        if ($this->holderType === null) {
+            return;
+        }
+
+        $class = Relation::getMorphedModel($this->holderType) ?? $this->holderType;
+
+        if (! is_a($class, Model::class, true)) {
+            throw new UnexpectedValueException('The token screen holds a holder type that names no model: '.$this->holderType);
+        }
+
+        $holder = new $class;
+
+        if ($this->holderKey === null) {
+            $this->tokenable = $holder;
+
+            return;
+        }
+
+        $this->tokenable = $holder->newQueryForRestoration($this->holderKey)->useWritePdo()->firstOrFail();
     }
 
     /**
@@ -255,6 +312,8 @@ final class TokenManager extends Component
             'lang' => $this->translator,
             'domId' => $this->domId(...),
             'plainTextToken' => $this->plainTextToken,
+            // A view a host published may read the holder the page passed, as it did while the property was public.
+            'tokenable' => $this->tokenable,
             'holder' => $this->holdsAnother(),
             'asksForPassword' => ! $this->tokens->passwordConfirmed($this->request),
             'tokens' => $owned,
